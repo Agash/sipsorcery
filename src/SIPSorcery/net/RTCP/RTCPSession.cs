@@ -65,6 +65,9 @@ namespace SIPSorcery.Net
         private static DateTime UtcEpoch2036 = new DateTime(2036, 2, 7, 6, 28, 16, DateTimeKind.Utc);
         private static DateTime UtcEpoch1900 = new DateTime(1900, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
+        // The fractional part of a 64-bit NTP timestamp is the low 32 bits, so one second is 2^32 NTP units.
+        private const double NtpFractionsPerSecond = 4294967296.0;
+
         /// <summary>
         /// The media type this report session is measuring.
         /// </summary>
@@ -169,6 +172,13 @@ namespace SIPSorcery.Net
 
         private ReceptionReport m_receptionReport;
         private uint m_previousPacketsSentCount = 0;    // Used to track whether we have sent any packets since the last report was sent.
+
+        // First (RTP timestamp, NTP time) pair we sent, captured together. Used to infer the media clock rate
+        // from the timestamp progression so a sender report's RTP timestamp can be advanced to correspond to
+        // the report's NTP wallclock instant (RFC 3550 §6.4.1), independent of the application's clock rate.
+        private uint m_firstRtpTimestampSent;
+        private ulong m_firstNtpTimestampSent;
+        private bool m_hasFirstRtpTimestamp;
 
         /// <summary>
         /// Event handler for sending RTCP reports.
@@ -277,6 +287,13 @@ namespace SIPSorcery.Net
             LastSeqNum = rtpPacket.Header.SequenceNumber;
             LastRtpTimestampSent = rtpPacket.Header.Timestamp;
             LastNtpTimestampSent = DateTimeToNtpTimestamp(DateTime.Now);
+
+            if (!m_hasFirstRtpTimestamp)
+            {
+                m_firstRtpTimestampSent = LastRtpTimestampSent;
+                m_firstNtpTimestampSent = LastNtpTimestampSent;
+                m_hasFirstRtpTimestamp = true;
+            }
         }
 
         /// <summary>
@@ -398,8 +415,24 @@ namespace SIPSorcery.Net
             if (PacketsSentCount > m_previousPacketsSentCount)
             {
                 // If we have sent a packet since the last report then we send an RTCP Sender Report.
-                // TODO: RTP timestamp should corresponds to the same time as the NTP timestamp
-                var senderReport = new RTCPSenderReport(Ssrc, ntcTime, LastRtpTimestampSent, PacketsSentCount, OctetsSentCount, (rr != null) ? new List<ReceptionReportSample> { rr } : null);
+                // RFC 3550 §6.4.1: the sender report's RTP timestamp must correspond to the same wallclock
+                // instant as its NTP timestamp (ntcTime, i.e. now). LastRtpTimestampSent corresponds to
+                // LastNtpTimestampSent - the moment the last packet was sent, which is slightly in the past -
+                // so advance it to now using the media clock rate. The rate is inferred from the timestamp
+                // progression since the first packet, which is robust to the coarse DateTime resolution
+                // (it is measured over the whole session, not a single inter-packet interval) and needs no
+                // knowledge of the application's chosen clock rate. A receiver maps each stream's RTP onto the
+                // NTP wallclock through this pair, so an accurate correspondence is what makes A/V lip-sync.
+                uint reportRtpTimestamp = LastRtpTimestampSent;
+                double baselineSeconds = (double)(LastNtpTimestampSent - m_firstNtpTimestampSent) / NtpFractionsPerSecond;
+                if (m_hasFirstRtpTimestamp && baselineSeconds > 0)
+                {
+                    double clockRate = unchecked(LastRtpTimestampSent - m_firstRtpTimestampSent) / baselineSeconds;
+                    double aheadSeconds = (double)(ntcTime - LastNtpTimestampSent) / NtpFractionsPerSecond;
+                    reportRtpTimestamp = unchecked(LastRtpTimestampSent + (uint)Math.Round(aheadSeconds * clockRate));
+                }
+
+                var senderReport = new RTCPSenderReport(Ssrc, ntcTime, reportRtpTimestamp, PacketsSentCount, OctetsSentCount, (rr != null) ? new List<ReceptionReportSample> { rr } : null);
                 return new RTCPCompoundPacket(senderReport, sdesReport);
             }
             else
