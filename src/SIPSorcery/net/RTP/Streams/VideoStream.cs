@@ -349,6 +349,20 @@ namespace SIPSorcery.Net
         }
 
         /// <summary>
+        /// Sends a video sample whose RTP timestamp is the sample's own sampling instant rather than a running
+        /// accumulation of durations. Required when the encoder reorders output (B-frames): the RTP timestamp
+        /// must carry each frame's presentation time, which is not monotonic in send (decode) order. The track
+        /// timestamp is set to <paramref name="rtpTimestamp"/> for this frame and not advanced afterwards.
+        /// </summary>
+        /// <param name="rtpTimestamp">The absolute RTP timestamp (sampling instant) for this sample.</param>
+        /// <param name="sample">The video sample to set as the RTP packet payload.</param>
+        public void SendVideoAtTimestamp(uint rtpTimestamp, byte[] sample)
+        {
+            LocalTrack.Timestamp = rtpTimestamp;
+            SendVideo(0, sample);
+        }
+
+        /// <summary>
         /// Sends a video sample to the remote peer.
         /// </summary>
         /// <param name="durationRtpUnits">The duration in RTP timestamp units of the video sample. This
