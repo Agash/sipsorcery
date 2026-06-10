@@ -1,0 +1,9 @@
+<Project>
+  <!-- LOCAL EMBEDDING SHIELD (not part of any upstream PR). Its sole purpose is to terminate MSBuild's upward
+       search for a Directory.Packages.props before it reaches the parent StreamTransport repo's file, which
+       would otherwise impose Central Package Management on this vendored fork (SIPSorcery upstream carries
+       versions on its PackageReferences and does not use CPM). Restores the fork's standalone build behaviour. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
