@@ -83,8 +83,11 @@ namespace SIPSorcery.Net.SharpSRTP.DTLSSRTP
         {
             return new int[]
             {
-                ExtendedSrtpProtectionProfile.DOUBLE_AEAD_AES_256_GCM_AEAD_AES_256_GCM,
-                ExtendedSrtpProtectionProfile.DOUBLE_AEAD_AES_128_GCM_AEAD_AES_128_GCM,
+                // Prefer the standard single-layer AEAD/CTR profiles that ordinary WebRTC endpoints negotiate.
+                // The DOUBLE_AEAD (PERC, RFC 8723) profiles are listed last: they are only for SFU/conferencing
+                // media security and their two-layer transform mishandles RTP header extensions here (it clears
+                // the extension X bit on unprotect), which corrupts media for peers that use header extensions
+                // such as abs-capture-time. Keep them available for explicit PERC peers, but never prefer them.
                 ExtendedSrtpProtectionProfile.SRTP_AEAD_AES_256_GCM,
                 ExtendedSrtpProtectionProfile.SRTP_AEAD_ARIA_256_GCM,
                 ExtendedSrtpProtectionProfile.SRTP_AEAD_AES_128_GCM,
@@ -95,6 +98,8 @@ namespace SIPSorcery.Net.SharpSRTP.DTLSSRTP
                 ExtendedSrtpProtectionProfile.SRTP_AES128_CM_HMAC_SHA1_32,
                 ExtendedSrtpProtectionProfile.SRTP_ARIA_256_CTR_HMAC_SHA1_32,
                 ExtendedSrtpProtectionProfile.SRTP_ARIA_128_CTR_HMAC_SHA1_32,
+                ExtendedSrtpProtectionProfile.DOUBLE_AEAD_AES_256_GCM_AEAD_AES_256_GCM,
+                ExtendedSrtpProtectionProfile.DOUBLE_AEAD_AES_128_GCM_AEAD_AES_128_GCM,
 
                 // do not offer NULL profiles to make sure these do not get selected by accident
                 //ExtendedSrtpProtectionProfile.SRTP_NULL_HMAC_SHA1_80,
