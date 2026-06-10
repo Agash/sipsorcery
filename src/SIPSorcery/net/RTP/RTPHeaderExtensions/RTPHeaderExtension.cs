@@ -23,6 +23,10 @@ namespace SIPSorcery.Net
                     result = new AbsSendTimeExtension(id);
                     break;
 
+                case AbsCaptureTimeExtension.RTP_HEADER_EXTENSION_URI:
+                    result = new AbsCaptureTimeExtension(id);
+                    break;
+
                 case CVOExtension.RTP_HEADER_EXTENSION_URI:
                     result = new CVOExtension(id);
                     break;

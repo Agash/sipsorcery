@@ -594,6 +594,13 @@ namespace SIPSorcery.Net
                                 absSendTimeExtension.Set(value);
                             }
                             break;
+
+                        case AbsCaptureTimeExtension.RTP_HEADER_EXTENSION_URI:
+                            if (ext is AbsCaptureTimeExtension absCaptureTimeExtension)
+                            {
+                                absCaptureTimeExtension.Set(value);
+                            }
+                            break;
                     }
                 }
             }
